@@ -1,6 +1,6 @@
 # Local verification record — December 20, 2026
 
-This is a private, local build, not a release or an independent reproduction. Python 3.12.14, scikit-learn 1.7.2 and NumPy 1.26.4 trained and exported the fixtures. The Linux amd64 proof builder rechecked the upstream dependencies and then reused that workspace for the model-specific targets. `checked=off` was set. Neither the compiler nor the Python training environment is included.
+These are local build results, not an independent reproduction. Python 3.12.14, scikit-learn 1.7.2 and NumPy 1.26.4 trained and exported the fixtures. The Linux amd64 proof builder rechecked the upstream dependencies and then reused that workspace for the model-specific targets. `checked=off` was set. Neither the compiler nor the Python training environment is included.
 
 ## Replays
 
@@ -14,7 +14,9 @@ Five separate specialized executables. Counts deduplicate the exact input bytes 
 
 Total: **1,791 predictions and 93 required rejections, 1,884 model/input pairs**. Each invocation checked exit code, stdout and stderr. Iris and the tied stump also ran in a networkless, read-only scratch container holding just the two executables. There was no Python runtime inside it.
 
-## What to inspect in the bundle
+## What to inspect in a prebuilt bundle
+
+The source repository does not include binaries. With a source checkout, follow the [README](README.md) and use `build/replay/` in place of `examples/` after `verify.py` succeeds. The remaining bundle-only files are not required to run the checks.
 
 - `examples/results.json`: generated replay counts and native SHA-256 values.
 - `examples/<name>/cases.json`: hex-encoded rows, expected byte as a number or `null` for invalid inputs, plus source group. These cases are tests, not proofs.
@@ -29,6 +31,8 @@ To replay a model on supported Linux, give the executable permission if your unz
 chmod +x examples/iris/project/dist/predict
 python3 tests/test_native.py examples/iris/project/dist/predict examples/iris/cases.json
 python3 build_tree.py examples/iris/tree.json build/iris-rebuilt
+cmp examples/iris/project/dist/inputs.sha256 build/iris-rebuilt/dist/inputs.sha256
+cmp examples/iris/project/dist/predict build/iris-rebuilt/dist/predict
 ```
 
 The Python exporter, class mapping and training remain outside the theorem. See `TRUST.md` before interpreting the proof scope.

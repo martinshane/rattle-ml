@@ -2,11 +2,11 @@
 
 Train a small decision tree with scikit-learn. Export a snapshot, then build a Linux executable specialized to that tree. The executable reads **one row**, not a model file. No Python interpreter, NumPy or scikit-learn is needed for inference.
 
-**Private development build.** A generated project is not a verified predictor. Require the successful linked build, check its executable against the verdict and run the native replay before trusting that model. This is not a public release.
+**What is proved?** Each checked executable follows the decision rules in its exported tree, under the [documented assumptions](TRUST.md). The training procedure, Python exporter and class names are outside that proof. Test those separately against the fitted estimator. Generated source alone is not a verified executable.
 
 ### Run the packaged demo
 
-In the private bundle, run `python3 demo.py` with Docker running and Linux amd64 support, or `python3 demo.py --native` on x86-64-v3 Linux. No Python packages or training step are required for the demo. The host encodes rows and prints labels. The default mode builds a local scratch image containing only the two predictors, then runs each without networking or host mounts. The image may remain in Docker's local cache. No Python runs inside it. From a source-only checkout, first run the checks below, then `python3 demo.py build/replay`.
+From a source checkout, install the dependencies below, run `python verify.py build/replay`, then `python3 demo.py build/replay`. With a prebuilt bundle containing `examples/`, run `python3 demo.py` with Docker running and Linux amd64 support, or `python3 demo.py --native` on x86-64-v3 Linux. No Python packages or training step are required for the prebuilt demo. The host encodes rows and prints labels. The default mode builds a local scratch image containing only the two predictors, then runs each without networking or host mounts. The image may remain in Docker's local cache. No Python runs inside it.
 
 ### Why input precision matters
 
@@ -70,6 +70,12 @@ python verify.py build/replay
 python mutations.py build/controls
 ```
 
-`verify.py` builds five models in a single fresh builder. It compares the exact staged executables to scikit-learn labels on valid rows and to the wire protocol on invalid ones, checking stdout, stderr and exit status. The Iris split is held out from training. The boundary rows are intentionally difficult probes, **not** an estimate of production error. `mutations.py` is a separate proof challenge using a tied stump; it must finish with a clean rebuild and replay.
+`verify.py` builds five models in a single fresh builder. It compares the exact staged executables to scikit-learn labels on valid rows and to the wire protocol on invalid ones, checking stdout, stderr and exit status. The 38 held-out Iris rows are separate from the 1,305 boundary probes constructed from training rows. Those probes are **not** an estimate of production error. `mutations.py` challenges a tied stump, then restores, rebuilds and replays it in the same workspace.
+
+### Continuous integration
+
+The [workflow](.github/workflows/check.yml) runs the Python tests and regenerates five audited fixture projects on branch pushes, pull requests and manual runs. This job does **not** verify native code.
+
+Run `python -Bu ci.py build/check` from a trusted checkout to rebuild all five predictors in one new builder, check 1,884 native cases, run the six controls and exercise the two-model Docker demo. Use a new output directory. Check `build/check/replay/results.json` and `build/check/controls/findings.json` only after the whole command exits successfully. The hosted native job runs only on manual dispatch from a public repository's `main` branch; a skipped job is not evidence of a proof. See the [local verification record](REPLAY.md) for measured results.
 
 See [TRUST.md](TRUST.md) for the proof boundary and [MUTATIONS.md](MUTATIONS.md) for how to interpret controls.
