@@ -1,0 +1,31 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+pub mod Semantics
+pub mod Model
+
+pub from Semantics use *
+pub from Model use *
+
+from Prim.Native.Nat use ℕ, ◌*◌
+from native.Bool use eqb
+from native.List use length
+from std.Bool use cond
+from std.List use List, [], ◌∷◌
+from std.Option use Option, none, some
+
+-- ---- Wire protocol
+
+abbrev pub width : ℕ
+width = 8 * feature_count
+
+abbrev pub outcome : List ℕ → Option (List ℕ)
+outcome input =
+    cond (valid_prefix feature_count input)
+      (some [ evaluate tree_0 input ])
+      none
+
+unfoldable pub response : List ℕ → Option (List ℕ)
+response input =
+    cond (eqb (length input) width)
+      (outcome input)
+      none

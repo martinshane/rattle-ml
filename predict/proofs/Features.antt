@@ -1,0 +1,69 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- The three shared native operations meet their mathematical definitions.
+
+from RattleGenerated.Prelude use ThisTarget
+mod Features {𝓁} ⦃this_target : ThisTarget⦄ where
+
+use Rattle.predict.crate.needs {𝓁} as needs
+from Rattle.predict.specs.Semantics use admitted, decode, go_left
+from Rattle.core.specs.Numbers.Bits use of_little_endian
+from Rattle.core.specs.Numbers.F64 use from_bits
+from Rattle.core.specs.Numbers.F64.Plain use is_finite
+from RattleIeee.Compare use le
+from RattleIeee.Convert use rounded
+from RattleIeee.Float use
+    Float, binary64, canonicalize, fin, inf, nan
+from std.Bool use ◌&&◌
+from std.Path use ap, ap₂, refl, ◌∙◌, ◌≡◌
+
+-- ---- Little-endian binary64 decoding
+
+pub features-decode-returns : needs.features-decode-returns-goal
+unfolding decode
+features-decode-returns it =
+    it.from_le_bytes.ensures.value
+    ∙ ap (λ bytes. from_bits (of_little_endian bytes))
+        it.copy_chunk_at.ensures.value
+
+-- ---- Canonicalization preserves every observation made here
+
+finite_same : (x : Float)
+    → is_finite x ≡ is_finite (canonicalize x)
+finite_same (nan _ _ _) = refl
+finite_same (inf _) = refl
+finite_same (fin _ _ _) = refl
+
+wide_same : (x : Float)
+    → rounded binary64 x ≡ rounded binary64 (canonicalize x)
+wide_same (nan _ _ _) = refl
+wide_same (inf _) = refl
+wide_same (fin _ _ _) = refl
+
+le_same : (x y : Float)
+    → le x y ≡ le (canonicalize x) y
+le_same (nan _ _ _) _ = refl
+le_same (inf _) _ = refl
+le_same (fin _ _ _) _ = refl
+
+-- ---- Domain membership
+
+pub features-admitted-returns : needs.features-admitted-returns-goal
+unfolding admitted
+features-admitted-returns it =
+    ap₂ ◌&&◌ it.is_finite-raw.ensures.value
+      (it.is_finite-small.ensures.value
+        ∙ finite_same it.cast-n.result
+        ∙ ap is_finite it.cast-n.ensures.value)
+
+-- ---- Split semantics
+
+pub features-go_left-returns : needs.features-go_left-returns-goal
+unfolding go_left
+features-go_left-returns it =
+    le_same it.cast-w.result it.from_bits-threshold.result
+    ∙ ap₂ le
+        (it.cast-w.ensures.value
+          ∙ wide_same it.cast-n.result
+          ∙ ap (rounded binary64) it.cast-n.ensures.value)
+        it.from_bits-threshold.ensures.value

@@ -1,0 +1,60 @@
+// Copyright 2026 Anthropic PBC
+// SPDX-License-Identifier: Apache-2.0
+//
+// Adapted from Rattle's examples/zlib/decompress and
+// rattle-mcp/check. Modified for decision-tree inference.
+
+//! One little-endian binary64 row followed by EOF.
+//! Success writes a single binary class index.
+//! Invalid input exits with 2 and writes nothing.
+//! A failed system call produces exit status 1.
+//!
+//! The host supplies finite, size-capped stdin.
+//! The upstream reader buffers the input until EOF.
+
+#![targets("x86_64-linux")]
+#![never_panics]
+
+mod features;
+mod nodes;
+
+ghost { from Rattle.cli.specs.Filter use Exits, OnCourse };
+ghost { from Rattle.std.specs.System.Io use Own, all_calls };
+
+fn main() -> u8
+    always io {
+        Own (OnCourse λ input output. specs.response input ≡ Some output) io.log
+    }
+    ensures io {
+        Exits
+          (λ input output. elim (specs.response input) [
+            | Some expected ↦ (result ≡ 0) × (output ≡ expected)
+            | None ↦ (result ≡ 2) × (output ≡ [])
+          ])
+          (all_calls io.log)
+          result
+    }
+{
+    let Some(input) = cli::read_input() else {
+        return cli::CALL_FAILED
+    };
+    let Some(output) = answer(&input) else {
+        return cli::INVALID
+    };
+    cli::write_output(output.as_slice())
+}
+
+#[total]
+fn answer(input: &[u8]) -> Option<[u8; 1]>
+    ensures { result ≡ specs.response input.now }
+{
+    if input.len() != nodes::WIDTH {
+        return None;
+    }
+
+    if !nodes::valid(input) {
+        return None;
+    }
+
+    Some([nodes::node_0(input)])
+}

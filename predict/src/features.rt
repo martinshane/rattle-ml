@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0
+
+//! Shared decoding, domain checks and IEEE split operations.
+
+use core::num::casts::FloatCast;
+use core::slice::copy_chunk_at;
+
+#[total]
+pub(crate) fn decode(input: &[u8], offset: usize) -> f64
+    requires { offset + 8 ≤ length input.now }
+    ensures { result ≡ specs.decode input.now offset }
+{
+    f64::from_le_bytes(copy_chunk_at(input, offset))
+}
+
+#[total]
+pub(crate) fn admitted(x: f64) -> bool
+    ensures { result ≡ specs.admitted x }
+{
+    let n: f32 = FloatCast::cast(x);
+    let raw = x.is_finite();
+    let small = n.is_finite();
+    raw & small
+}
+
+#[total]
+pub(crate) fn go_left(x: f64, bits: u64) -> bool
+    ensures { result ≡ specs.go_left x bits }
+{
+    let n: f32 = FloatCast::cast(x);
+    let w: f64 = FloatCast::cast(n);
+    let threshold = f64::from_bits(bits);
+    w <= threshold
+}

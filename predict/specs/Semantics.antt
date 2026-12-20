@@ -1,0 +1,81 @@
+-- SPDX-License-Identifier: Apache-2.0
+
+-- Shared mathematical semantics for all exported trees.
+-- A score and a threshold are binary64 bit patterns.
+
+from Prim.Native.Nat use suc, zero, ℕ, ◌*◌
+from Rattle.core.specs.Numbers.Bits use of_little_endian
+from Rattle.core.specs.Numbers.F64 use from_bits
+from Rattle.core.specs.Numbers.F64.Plain use is_finite
+from RattleIeee.Compare use le, lt
+from RattleIeee.Convert use rounded
+from RattleIeee.Float use Float, binary32, binary64
+from native.Bool use eqb, ltb
+from native.List use drop, length, take
+from std.Bool use Bool, cond, true, ◌&&◌
+from std.List use List, [], ◌∷◌
+
+-- ---- Raw row
+
+unfoldable pub decode : List ℕ → ℕ → Float
+decode input offset =
+    from_bits (of_little_endian (take 8 (drop offset input)))
+
+-- Reject a nonfinite original value and overflow during narrowing.
+
+unfoldable pub admitted : Float → Bool
+admitted x =
+    is_finite x && is_finite (rounded binary32 x)
+
+-- The input alone undergoes the two conversions.
+-- The threshold retains all of its exported binary64 bits.
+
+unfoldable pub go_left : Float → ℕ → Bool
+go_left x bits =
+    le (rounded binary64 (rounded binary32 x)) (from_bits bits)
+
+-- Check every column, independently of the path through the tree.
+
+unfoldable pub valid_prefix : ℕ → List ℕ → Bool
+valid_prefix zero input = true
+valid_prefix (suc j) input =
+    admitted (decode input (8 * j)) && valid_prefix j input
+
+-- ---- First maximum
+
+-- The incumbent consists of its index and binary64 score.
+-- Replace it only on a strict improvement.
+
+abbrev pub scan : List ℕ → (next best high : ℕ) → ℕ
+scan [] _ best _ = best
+scan (word ∷ rest) next best high =
+    let wins = lt (from_bits high) (from_bits word) in
+    scan rest (suc next) (cond wins next best) (cond wins word high)
+
+abbrev pub first_max : ℕ → List ℕ → ℕ
+first_max first rest = scan rest 1 0 first
+
+-- ---- The exported model
+
+-- Each leaf is nonempty by construction.
+-- A split holds the feature, threshold, left child and right child.
+
+pub data Tree : Type 0 where
+  leaf : ℕ → List ℕ → Tree
+  split : ℕ → ℕ → Tree → Tree → Tree
+
+-- The dimensions agree with the feature indices and score vectors.
+
+abbrev pub shaped : ℕ → ℕ → Tree → Bool
+shaped d k (leaf first rest) = eqb (suc (length rest)) k
+shaped d k (split j bits left right) =
+    ltb j d && shaped d k left && shaped d k right
+
+-- Evaluate an independent tree term on the original input bytes.
+
+unfoldable pub evaluate : Tree → List ℕ → ℕ
+evaluate (leaf first rest) input = first_max first rest
+evaluate (split j bits left right) input =
+    cond (go_left (decode input (8 * j)) bits)
+      (evaluate left input)
+      (evaluate right input)

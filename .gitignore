@@ -1,0 +1,12 @@
+/.venv/
+/.collab/
+/.local/
+/HANDOFF.md
+__pycache__/
+*.py[cod]
+/bazel-*
+/dist/
+/build/
+*.egg-info/
+.pytest_cache/
+.DS_Store
